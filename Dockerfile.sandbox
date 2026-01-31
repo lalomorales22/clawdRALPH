@@ -1,7 +1,7 @@
 # clawdRALPH Sandbox Dockerfile
 # Isolated environment for running untrusted code during development loops
 
-FROM node:22-alpine
+FROM node:25-alpine
 
 WORKDIR /workspace
 
