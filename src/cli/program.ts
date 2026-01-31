@@ -20,6 +20,13 @@ import { loopCommand } from './commands/loop.js';
 import { prdCommand } from './commands/prd.js';
 import { statusCommand } from './commands/status.js';
 import { versionCommand } from './commands/version.js';
+import { sessionsCommand } from './commands/sessions.js';
+import { channelsCommand } from './commands/channels.js';
+import { createAgentCommand } from './commands/agent.js';
+import { createBrowserCommand } from './commands/browser.js';
+import { memoryCommand } from './commands/memory.js';
+import { skillsCommand } from './commands/skills.js';
+import { buildDashboardCommand } from './commands/dashboard.js';
 
 /**
  * Get package version from package.json
@@ -85,6 +92,13 @@ export function buildProgram(): Command {
   program.addCommand(configCommand());
   program.addCommand(loopCommand());
   program.addCommand(prdCommand());
+  program.addCommand(sessionsCommand());
+  program.addCommand(channelsCommand());
+  program.addCommand(createAgentCommand());
+  program.addCommand(createBrowserCommand());
+  program.addCommand(memoryCommand());
+  program.addCommand(skillsCommand());
+  program.addCommand(buildDashboardCommand());
   program.addCommand(statusCommand());
   program.addCommand(versionCommand());
 

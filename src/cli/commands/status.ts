@@ -10,6 +10,23 @@ import { createLogger } from '../../logging/logger.js';
 const log = createLogger('status');
 
 /**
+ * Check if gateway is running
+ */
+async function checkGatewayStatus(url: string): Promise<{ running: boolean; stats?: unknown }> {
+  try {
+    const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
+    if (response.ok) {
+      const statsResponse = await fetch(`${url}/stats`, { signal: AbortSignal.timeout(2000) });
+      const stats = statsResponse.ok ? await statsResponse.json() : undefined;
+      return { running: true, stats };
+    }
+    return { running: false };
+  } catch {
+    return { running: false };
+  }
+}
+
+/**
  * Create the status command
  */
 export function statusCommand(): Command {
@@ -18,10 +35,13 @@ export function statusCommand(): Command {
   cmd
     .description('Show clawdRALPH system status')
     .option('--json', 'Output as JSON')
-    .action((options: { json: boolean }) => {
+    .action(async (options: { json: boolean }) => {
       try {
         const config = getConfig();
         const metadata = getConfigMetadata();
+
+        const gatewayUrl = `http://${config.gateway.bind}:${config.gateway.port}`;
+        const gatewayStatus = await checkGatewayStatus(gatewayUrl);
 
         const status = {
           version: process.env['npm_package_version'] ?? '0.1.0',
@@ -32,12 +52,13 @@ export function statusCommand(): Command {
             isDefault: metadata?.isDefault ?? true,
           },
           gateway: {
-            running: false, // TODO: Check actual gateway status
+            running: gatewayStatus.running,
             port: config.gateway.port,
             bind: config.gateway.bind,
+            ...(gatewayStatus.stats as object ?? {}),
           },
           loop: {
-            active: false, // TODO: Check actual loop status
+            active: false, // TODO: Check actual loop status from gateway
             iteration: 0,
             maxIterations: config.ralph.maxIterations,
           },
@@ -75,12 +96,35 @@ export function statusCommand(): Command {
           // Gateway
           console.log(chalk.white.bold('Gateway:'));
           console.log(
-            chalk.gray('  Status: ') +
+            chalk.gray('  Status:  ') +
               (status.gateway.running ? chalk.green('running') : chalk.yellow('stopped'))
           );
           console.log(
             chalk.gray('  Address: ') + chalk.white(`${status.gateway.bind}:${status.gateway.port}`)
           );
+
+          if (gatewayStatus.running && gatewayStatus.stats) {
+            const stats = gatewayStatus.stats as {
+              uptime?: number;
+              connections?: { total: number; authenticated: number };
+              sessions?: { active: number; total: number };
+            };
+            if (stats.uptime !== undefined) {
+              console.log(chalk.gray('  Uptime:  ') + chalk.white(`${Math.floor(stats.uptime / 1000)}s`));
+            }
+            if (stats.connections) {
+              console.log(
+                chalk.gray('  Clients: ') +
+                  chalk.white(`${stats.connections.total} (${stats.connections.authenticated} authenticated)`)
+              );
+            }
+            if (stats.sessions) {
+              console.log(
+                chalk.gray('  Sessions:') +
+                  chalk.white(` ${stats.sessions.active} active / ${stats.sessions.total} total`)
+              );
+            }
+          }
           console.log('');
 
           // Loop
